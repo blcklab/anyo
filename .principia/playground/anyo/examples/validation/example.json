@@ -1,0 +1,8 @@
+{
+  "description": "Inspect real schema and semantic diagnostics before loading a world.",
+  "autoRun": true,
+  "viewport": {
+    "preset": "responsive",
+    "height": 820
+  }
+}

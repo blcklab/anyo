@@ -1,0 +1,8 @@
+{
+  "description": "Create architectural panels from contours, holes and bevels.",
+  "autoRun": true,
+  "viewport": {
+    "preset": "responsive",
+    "height": 820
+  }
+}

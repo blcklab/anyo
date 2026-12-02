@@ -1,0 +1,8 @@
+{
+  "description": "Inspect Anyo CSG subtraction, union and intersection.",
+  "autoRun": true,
+  "viewport": {
+    "preset": "responsive",
+    "height": 820
+  }
+}

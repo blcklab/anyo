@@ -1,0 +1,12 @@
+{
+  "title": "Anyo",
+  "description": "Renderer-independent JSON world runtime for the web.",
+  "project": {
+    "label": "blcklab/anyo",
+    "url": "https://github.com/blcklab/anyo"
+  },
+  "ref": "master",
+  "playground": {
+    "manifest": ".principia/playground.json"
+  }
+}

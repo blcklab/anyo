@@ -1,0 +1,8 @@
+{
+  "description": "Build a multi-section shape using Anyo’s generic loft geometry.",
+  "autoRun": true,
+  "viewport": {
+    "preset": "responsive",
+    "height": 820
+  }
+}

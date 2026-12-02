@@ -1,0 +1,8 @@
+{
+  "description": "Compile an editable architectural pavilion and inspect the real world output.",
+  "autoRun": true,
+  "viewport": {
+    "preset": "responsive",
+    "height": 820
+  }
+}

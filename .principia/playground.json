@@ -1,0 +1,99 @@
+{
+  "title": "Anyo World Studio",
+  "description": "Renderer-neutral world authoring and procedural geometry laboratory.",
+  "defaultPlugin": "anyo",
+  "plugins": [
+    {
+      "id": "anyo",
+      "label": "Anyo World Studio",
+      "adapter": "dom",
+      "asset": {
+        "provider": "jsdelivr-npm",
+        "package": "@blcklab/anyo",
+        "version": "0.11.0-rc.37",
+        "path": "dist/esm/index.js"
+      },
+      "imports": [
+        {
+          "id": "geometry",
+          "asset": {
+            "provider": "jsdelivr-npm",
+            "package": "@blcklab/anyo",
+            "version": "0.11.0-rc.37",
+            "path": "dist/esm/geometry/index.js"
+          }
+        }
+      ],
+      "examplesRoot": ".principia/playground/anyo/examples",
+      "defaultExample": "studio",
+      "examples": [
+        {
+          "id": "studio",
+          "label": "World Studio",
+          "description": "Compile an editable architectural pavilion and inspect the real world output.",
+          "group": "World",
+          "order": 10,
+          "viewport": {
+            "preset": "responsive",
+            "height": 820
+          }
+        },
+        {
+          "id": "primitives",
+          "label": "Primitive Gallery",
+          "description": "Explore reusable rounded boxes, torus and sphere geometry.",
+          "group": "Geometry",
+          "order": 20,
+          "viewport": {
+            "preset": "responsive",
+            "height": 820
+          }
+        },
+        {
+          "id": "extrusion",
+          "label": "Profile & Extrusion",
+          "description": "Create architectural panels from contours, holes and bevels.",
+          "group": "Geometry",
+          "order": 30,
+          "viewport": {
+            "preset": "responsive",
+            "height": 820
+          }
+        },
+        {
+          "id": "boolean",
+          "label": "Boolean Workshop",
+          "description": "Inspect Anyo CSG subtraction, union and intersection.",
+          "group": "Geometry",
+          "order": 40,
+          "viewport": {
+            "preset": "responsive",
+            "height": 820
+          }
+        },
+        {
+          "id": "loft",
+          "label": "Loft Laboratory",
+          "description": "Build a multi-section shape using Anyo’s generic loft geometry.",
+          "group": "Geometry",
+          "order": 50,
+          "viewport": {
+            "preset": "responsive",
+            "height": 820
+          }
+        },
+        {
+          "id": "validation",
+          "label": "World Validation",
+          "description": "Inspect real schema and semantic diagnostics before loading a world.",
+          "group": "World",
+          "order": 60,
+          "viewport": {
+            "preset": "responsive",
+            "height": 820
+          }
+        }
+      ]
+    }
+  ]
+}

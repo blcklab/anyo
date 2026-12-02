@@ -1,0 +1,18 @@
+<main class="studio">
+  <span class="eyebrow">BLCKLAB / ANYO / WORLD 0.9</span>
+  <h1>World Validation</h1>
+  <p>Inspect real schema and semantic diagnostics before loading a world.</p>
+    <section class="metrics" aria-label="Live compilation statistics">
+      <div class="metric"><span>Valid</span><strong id="metric-0">—</strong></div>
+      <div class="metric"><span>Errors</span><strong id="metric-1">—</strong></div>
+      <div class="metric"><span>Warnings</span><strong id="metric-2">—</strong></div>
+    </section>
+    <div class="controls">
+      <button id="validate" class="primary" type="button">Validate JSON</button>
+      <button id="valid" type="button">Valid world</button>
+      <button id="invalid" type="button">Invalid world</button>
+    </div>
+    <label>World JSON <textarea id="source"></textarea></label>
+    <pre id="report"></pre>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+</main>
