@@ -73,12 +73,23 @@ export const presets = {
   }
 };
 
+// Namespace IDs to avoid native DOM property collisions during sanitization.
+function requireElement(id) {
+  const element = document.getElementById(`anyo-${id}`);
+
+  if (!element) {
+    throw new Error(`Missing Anyo Playground element: #anyo-${id}. Check the HTML source.`);
+  }
+
+  return element;
+}
+
 export function run({ imports }) {
   const { buildGeometry } = imports.geometry;
-  const canvas = document.querySelector('#viewport');
-  const source = document.querySelector('#source');
-  const select = document.querySelector('#preset');
-  const status = document.querySelector('#status');
+  const canvas = requireElement('viewport');
+  const source = requireElement('source');
+  const select = requireElement('preset');
+  const status = requireElement('status');
   const events = new AbortController();
   let objects = [];
 
@@ -102,10 +113,10 @@ export function run({ imports }) {
       const next = [{ mesh, position: [0, 0, 0], scale: [1, 1, 1], color: '#a8c7cc' }];
       drawScene(canvas, next, readView());
       objects = next;
-      document.querySelector('#metric-0').textContent = (mesh.positions.length / 3).toLocaleString();
-      document.querySelector('#metric-1').textContent = (mesh.indices.length / 3).toLocaleString();
-      document.querySelector('#metric-2').textContent = `${duration.toFixed(1)} ms`;
-      document.querySelector('#report').textContent = JSON.stringify({
+      requireElement('metric-0').textContent = (mesh.positions.length / 3).toLocaleString();
+      requireElement('metric-1').textContent = (mesh.indices.length / 3).toLocaleString();
+      requireElement('metric-2').textContent = `${duration.toFixed(1)} ms`;
+      requireElement('report').textContent = JSON.stringify({
         key: result.key, bounds: mesh.bounds, groups: mesh.groups,
         normals: mesh.normals?.length ?? 0, uv: mesh.uvs?.length ?? 0,
         source: result.source,
@@ -124,7 +135,7 @@ export function run({ imports }) {
   }
 
   function listen(id, event, handler) {
-    document.querySelector(`#${id}`).addEventListener(event, handler,
+    requireElement(id).addEventListener(event, handler,
       { signal: events.signal });
   }
   listen('preset', 'change', reset);
@@ -256,9 +267,9 @@ function drawScene(canvas, objects, settings) {
 
 function readView() {
   return {
-    yaw: Number(document.querySelector('#yaw').value),
-    pitch: Number(document.querySelector('#pitch').value),
-    zoom: Number(document.querySelector('#zoom').value),
-    wireframe: document.querySelector('#wireframe').checked,
+    yaw: Number(requireElement('yaw').value),
+    pitch: Number(requireElement('pitch').value),
+    zoom: Number(requireElement('zoom').value),
+    wireframe: requireElement('wireframe').checked,
   };
 }

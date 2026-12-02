@@ -3,27 +3,28 @@
   <h1>Boolean Workshop</h1>
   <p>Inspect Anyo CSG subtraction, union and intersection.</p>
     <div class="stage">
-      <canvas id="viewport" width="960" height="600" aria-label="Orthographic preview of Anyo compiled geometry"></canvas>
+      <canvas id="anyo-viewport" width="960" height="600" aria-label="Orthographic preview of Anyo compiled geometry"></canvas>
       <span class="stage-label">ORTHOGRAPHIC / COMPILED GEOMETRY</span>
     </div>
     <div class="controls">
-      <label>Azimuth <input id="yaw" type="range" min="-180" max="180" value="38"></label>
-      <label>Elevation <input id="pitch" type="range" min="5" max="85" value="26"></label>
-      <label>Zoom <input id="zoom" type="range" min="0.5" max="1.4" step="0.05" value="1"></label>
-      <label>Wireframe <input id="wireframe" type="checkbox"></label>
-    </div>    <section class="metrics" aria-label="Live compilation statistics">
-      <div class="metric"><span>Vertices</span><strong id="metric-0">—</strong></div>
-      <div class="metric"><span>Triangles</span><strong id="metric-1">—</strong></div>
-      <div class="metric"><span>Build time</span><strong id="metric-2">—</strong></div>
+      <label>Azimuth <input id="anyo-yaw" type="range" min="-180" max="180" value="38"></label>
+      <label>Elevation <input id="anyo-pitch" type="range" min="5" max="85" value="26"></label>
+      <label>Zoom <input id="anyo-zoom" type="range" min="0.5" max="1.4" step="0.05" value="1"></label>
+      <label>Wireframe <input id="anyo-wireframe" type="checkbox"></label>
+    </div>
+    <section class="metrics" aria-label="Live compilation statistics">
+      <div class="metric"><span>Vertices</span><strong id="anyo-metric-0">—</strong></div>
+      <div class="metric"><span>Triangles</span><strong id="anyo-metric-1">—</strong></div>
+      <div class="metric"><span>Build time</span><strong id="anyo-metric-2">—</strong></div>
     </section>
     <div class="controls">
-      <label>Geometry preset <select id="preset"></select></label>
-      <button id="apply" class="primary" type="button">Compile geometry</button>
-      <button id="reset" type="button">Reset</button>
+      <label>Geometry preset <select id="anyo-preset"></select></label>
+      <button id="anyo-apply" class="primary" type="button">Compile geometry</button>
+      <button id="anyo-reset" type="button">Reset</button>
     </div>
     <details><summary>Geometry JSON · editable definition</summary>
-      <label>Definition <textarea id="source"></textarea></label>
+      <label>Definition <textarea id="anyo-source"></textarea></label>
     </details>
-    <details><summary>Mesh inspection</summary><pre id="report"></pre></details>
-  <p id="status" class="status" role="status" aria-live="polite"></p>
+    <details><summary>Mesh inspection</summary><pre id="anyo-report"></pre></details>
+  <p id="anyo-status" class="status" role="status" aria-live="polite"></p>
 </main>

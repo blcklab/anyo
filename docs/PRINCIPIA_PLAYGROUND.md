@@ -17,3 +17,15 @@ node scripts/verify-principia-anyo.mjs "$CHECK_DIR/node_modules/@blcklab/anyo"
 ```
 
 Then publish the integration to GitHub and test all six examples in Principia. Check the pavilion, move/undo/redo, each geometry preset, invalid JSON, and the validation lab. No library source changes or new npm publication are required for the headless examples. If an existing Principia config is present, merge the Playground manifest setting instead of overwriting it.
+
+## DOM compatibility check
+
+All preview element IDs are prefixed with `anyo-`. Native DOM names such as `reset` can be removed by DOMPurify's DOM-clobbering protection; keep this namespace when editing example HTML and JavaScript.
+
+```bash
+node scripts/verify-principia-anyo-dom.mjs
+# Optional: use the DOMPurify and Playwright installed in your Principia checkout.
+node scripts/verify-principia-anyo-dom.mjs ~/blcklab/principia
+```
+
+The browser check verifies that the actual sanitizer retains each required element. It does not replace the published-package preflight or live Playground execution checks.

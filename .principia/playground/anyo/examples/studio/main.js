@@ -249,13 +249,24 @@ export const initialWorld = {
   ]
 };
 
+// Namespace IDs to avoid native DOM property collisions during sanitization.
+function requireElement(id) {
+  const element = document.getElementById(`anyo-${id}`);
+
+  if (!element) {
+    throw new Error(`Missing Anyo Playground element: #anyo-${id}. Check the HTML source.`);
+  }
+
+  return element;
+}
+
 export async function run({ module, imports }) {
   const { createWorld, entitiesPlugin, inspectWorldDocument } = module;
   const { compileGeometry } = imports.geometry;
-  const canvas = document.querySelector('#viewport');
-  const source = document.querySelector('#source');
-  const report = document.querySelector('#report');
-  const status = document.querySelector('#status');
+  const canvas = requireElement('viewport');
+  const source = requireElement('source');
+  const report = requireElement('report');
+  const status = requireElement('status');
   const events = new AbortController();
   const world = createWorld({ plugins: [entitiesPlugin()] });
   let objects = [];
@@ -282,9 +293,9 @@ export async function run({ module, imports }) {
       color: compiled.materialById.get(item.material)?.definition.baseColor,
     }));
     drawScene(canvas, objects, readView());
-    document.querySelector('#metric-0').textContent = compiled.entities.length;
-    document.querySelector('#metric-1').textContent = compiled.primitives.length;
-    document.querySelector('#metric-2').textContent = `${duration.toFixed(1)} ms`;
+    requireElement('metric-0').textContent = compiled.entities.length;
+    requireElement('metric-1').textContent = compiled.primitives.length;
+    requireElement('metric-2').textContent = `${duration.toFixed(1)} ms`;
     report.textContent = JSON.stringify({
       revision: compiled.revision,
       previewed: objects.length,
@@ -326,7 +337,7 @@ export async function run({ module, imports }) {
   }
 
   function listen(id, event, handler) {
-    document.querySelector(`#${id}`).addEventListener(event, handler,
+    requireElement(id).addEventListener(event, handler,
       { signal: events.signal });
   }
   listen('apply', 'click', compileSource);
@@ -469,9 +480,9 @@ function drawScene(canvas, objects, settings) {
 
 function readView() {
   return {
-    yaw: Number(document.querySelector('#yaw').value),
-    pitch: Number(document.querySelector('#pitch').value),
-    zoom: Number(document.querySelector('#zoom').value),
-    wireframe: document.querySelector('#wireframe').checked,
+    yaw: Number(requireElement('yaw').value),
+    pitch: Number(requireElement('pitch').value),
+    zoom: Number(requireElement('zoom').value),
+    wireframe: requireElement('wireframe').checked,
   };
 }
