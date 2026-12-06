@@ -36,7 +36,7 @@ const graph = builder.build()
 
 The two instances above remain distinct while sharing one geometry resource and one material resource.
 
-## Explicit dependency DAG
+## Resource dependencies
 
 Nested procedural expressions are represented as dependencies instead of hidden implementation detail. A CSG expression such as `subtract(transform(box), sphere)` produces separate geometry resources for the normalized child expressions and a parent resource that depends on them.
 
@@ -110,7 +110,7 @@ If `texture -> material -> wall instance`, the returned set contains those resou
 
 Use `dependenciesOf(id, { transitive: true })` and `dependentsOf(id, { transitive: true })` for inspection and tooling.
 
-## Deliberate S9 boundaries
+## Resource graph responsibilities
 
 S9 does not:
 
@@ -124,7 +124,7 @@ S9 does not:
 The resource graph is the stable intermediate model for future incremental compilation, renderer instancing, resource streaming/eviction, and world-level dependency compilation.
 
 
-## S10 graph diffs and transition plans
+## Graph diffs and transition plans
 
 S10 adds two pure planning APIs:
 
@@ -153,7 +153,7 @@ Passing `null` as the previous graph creates an initial-mount plan. Passing `nul
 S10 does not execute compilation or release callbacks. It deliberately stops at a deterministic renderer-neutral plan; GPU/resource realization and adapter integration remain the next stage.
 
 
-## S11 realization/cache lifecycle
+## Resource creation and caching
 
 S11 adds a renderer-neutral executor for S10 plans:
 
@@ -189,12 +189,12 @@ Once staging and stable-instance updates succeed, the next graph becomes active.
 
 `dispose()` is shorthand for `transition(null)`. `snapshot()` exposes deterministic active/retired ids for diagnostics. Concurrent transitions are rejected with `RESOURCE_REALIZATION_BUSY`.
 
-### Deliberate S11 boundary
+### Renderer responsibilities
 
 S11 still does not know what a GPU buffer, WebGL/WebGPU object, Sekai64 mesh/material, streaming resource, or renderer scene node is. Those belong to an adapter implementing the hooks above. This keeps Anyo's resource graph/lifecycle reusable across renderers and leaves Sekai64 integration as the next explicit stage.
 
 
-## S12 Sekai64 realization adapter
+## Sekai64 adapter
 
 The first concrete S11 adapter lives in the optional `@blcklab/anyo/renderer-sekai64` subpath rather than in `@blcklab/anyo/resources`. This keeps the resource DAG/lifecycle renderer-neutral while avoiding a circular dependency from Sekai64 back to Anyo.
 
@@ -214,7 +214,7 @@ Texture aliases are not guessed. If a material has exactly one texture reference
 
 Model/VRM/GLB/custom assets are deliberately host-extensible through `prepareAsset`, `createAssetInstance`, and `releaseAsset`, allowing the existing Sekai64 loader stack to remain the owner of those formats.
 
-### S20 static world-model assets
+### Static model assets
 
 In schema 0.8, ordinary static `type: "model"` entities backed by an asset whose `type` is `model` are compiled into the same ResourceGraph as procedural geometry. A single content-addressed `AssetResource` can therefore feed multiple semantic `InstanceResource` nodes. The Sekai64 renderer bridge resolves those resources through its existing `AssetLoaderRegistry`; no GLB-specific object type is added to ResourceGraph or Sekai64 core.
 
