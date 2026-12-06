@@ -21,7 +21,7 @@ import {
 } from '@blcklab/anyo/geometry'
 ```
 
-## S1 foundation
+## What the compiler does
 
 The S1 layer provides:
 
@@ -68,7 +68,7 @@ const { source, key, mesh } = buildGeometry({ kind: 'sphere', quality: 'high' })
 
 `GeometryOperator` is introduced only as the JSON-first descriptor boundary for the next composition milestone. Step 1 does not add a second modifier engine or change World 0.9 authoring syntax.
 
-## S2 precision primitives
+## Primitives
 
 S2 registers these built-in kinds:
 
@@ -186,7 +186,7 @@ Primitive geometry also exposes renderer-neutral semantic groups. Boxes/rounded 
 Likewise, `circle`/`ring` aliases from the wider long-term primitive vocabulary are not added in S2 because the approved S2 sequence is intentionally limited to the ten kinds above.
 
 
-## S4 profiles, holes, triangulation, and extrusion
+## Profiles and extrusion
 
 S4 adds renderer-neutral 2D construction profiles as reusable math. `normalizeProfile()` cleans duplicate closure/consecutive points and safe collinear points, canonicalizes outer winding to CCW and holes to CW, sorts holes deterministically, and rejects self-intersections, holes outside the outer contour, touching boundaries, and overlapping/nested holes with structured error codes.
 
@@ -209,7 +209,7 @@ S4 adds renderer-neutral 2D construction profiles as reusable math. `normalizePr
 Bevel offsets are validated at every ring. If an inset collapses, self-intersects, lets a hole escape, or makes holes overlap, compilation fails closed with `EXTRUSION_BEVEL_COLLAPSE` and a repair suggestion. General Boolean/CSG geometry remains a later milestone; ordinary architectural openings should prefer profile holes.
 
 
-## S5 curves, sweep, and path arrays
+## Curves, sweeps, and path arrays
 
 S5 adds deterministic renderer-neutral 3D curves and a sweep compiler. Curves remain pure construction data and can be sampled independently from mesh generation.
 
@@ -287,7 +287,7 @@ Each placement includes a position and, when requested, tangent/profile-X/profil
 S5 does not add general modifiers, architecture semantics, CSG, or renderer integration.
 
 
-## S6 stable modifiers
+## Geometry modifiers
 
 S6 adds composition without changing world/entity transform semantics. `transform` and `mirror` are built-in geometry expressions, so their effects are part of geometry identity and are compiled deterministically through the same S1 cache/compiler pipeline. Entity transforms remain outside `GeometryDefinition` and must not rebuild cached geometry resources.
 
@@ -335,7 +335,7 @@ const layout = layoutGeometryArray({
 This keeps repetition compatible with the planned GeometryResource/InstanceResource model. Placement changes do not alter the source geometry identity. `maxGeneratedInstances` protects against unreasonable array counts. Bend, twist, and taper remain later modifier work.
 
 
-## S7 semantic architecture and scoped construction IR
+## Architectural construction
 
 S7 adds `geometry/architecture/` without adding new geometry mesh kinds. `lowerArchitecture()` converts semantic definitions into a renderer-neutral `ArchitectureAssembly` containing:
 
@@ -423,7 +423,7 @@ Classic BSP output can contain T-junctions where one polygon edge spans multiple
 CSG output groups are geometry-region metadata only. Result polygons inherited from the left/right operands are named `left:<region>` and `right:<region>`. In subtraction, cutter-derived cavity surfaces use `cut:<region>`. All remain material slot `0` by default; concrete material resources remain a separate compilation/runtime domain.
 
 
-## S16 generic organic noise modifier
+## Noise displacement
 
 S16 adds `noise` as a composable geometry expression. It intentionally does not add cloud, rock, mountain, terrain, or other object-specific geometry kinds.
 
@@ -446,7 +446,7 @@ The implementation uses deterministic 3D value noise combined as normalized fBm.
 All resolved parameters participate in geometry identity. The same normalized definition and seed reproduce the same mesh; changing seed/offset changes the cache/resource key. In the S9 ResourceGraph, the wrapped source geometry is an explicit dependency of the noise resource.
 
 Noise remains change-time CPU geometry. Entity movement is still a runtime transform and must not regenerate the geometry every frame.
-## S17 lathe/revolve and generic deformation
+## Lathe and deformation
 
 S17 completes the focused generic construction vocabulary with `lathe`, `bend`, `twist`, and `taper`. These operations remain renderer-neutral geometry math. They do not introduce object-specific concepts such as vases, lamps, columns, rocks, or clouds.
 
@@ -544,7 +544,7 @@ Noise is deterministic. It reuses Anyo's existing integer-hashed geometry noise 
 
 Vertex colors are generated at the geometry-compiler boundary. A colored source therefore keeps its channel through bend, twist, taper, geometry-noise deformation, transform, surface attribute regeneration, and CSG interpolation. If an outer geometry operator authors its own `vertexColor`, the outer policy intentionally regenerates colors from that operator's compiled local positions. This makes coloring deterministic and compositional without adding per-kind coloring implementations.
 
-## Final modeling completeness: variable-profile sweep and loft
+## Variable-profile sweeps and lofts
 
 The final portfolio-freeze geometry pass adds two generic construction tools rather than semantic object types.
 
@@ -599,14 +599,14 @@ Loft intentionally follows the same local-Z construction convention as extrusion
 
 These operations are the final generic modeling additions for the portfolio freeze. They do not add `TreeSystem`, `RockSystem`, `FlowerSystem`, or other object-specific engines. A future Anyo change should reopen the geometry contract only when a missing capability blocks an entire class of forms and cannot reasonably be solved by composition, materials, imported assets, or world authoring.
 
-## Universal arbitrary mesh source (rc.28)
+## Indexed meshes
 
 The universal-composition series adds `mesh` as the renderer-neutral escape hatch for geometry that does not need a dedicated procedural kind. Author flat xyz `positions`, triangle-list `indices`, optional raw per-vertex `attributes` (`normals`, `uvs`, `tangents`, `colors`), and optional draw `groups`. Raw normals are nested under `attributes.normals`; the established top-level `normals` field remains the normal-generation policy.
 
 Mesh sources are normalized, hashed, bounded by the existing geometry safety limits, converted to the ordinary typed-array `GeometryMesh` contract, and finalized through the same validation/cache path. Missing channels are not guessed: authors may explicitly request the existing `normals`, `uv`, and `tangents` surface policies where derivation is appropriate. A `mesh` source can be used directly inside the generic `pipeline`, so Sekai64 does not need a separate arbitrary-mesh authoring path.
 
 
-## Reusable curves (rc.29)
+## Reusable curves
 
 World 0.9 can move a curve out of an individual sweep and into the top-level `curves` resource map. Consumers may still use an inline definition or a string resource ID. Reusable curves are authoring data only and resolve to normalized curve content before geometry identity/cache calculation.
 
@@ -638,7 +638,7 @@ Supported curve authoring kinds are `line`, `polyline`, `quadraticBezier`, `cubi
 Step 5 explicitly wires reusable curves into sweep compilation and path-array layout. Architecture helpers that still accept inline `CurveDefinition` values remain unchanged in this milestone.
 
 
-## Reusable profiles (rc.30)
+## Reusable profiles
 
 World 0.9 may move a 2D contour definition into the top-level `profiles` map. `extrude.profile`, `sweep.profile`, `sweep.profileStations[].profile`, and `loft.sections[].profile` accept either the existing inline object or a string resource ID.
 
@@ -663,7 +663,7 @@ World 0.9 may move a 2D contour definition into the top-level `profiles` map. `e
 A named profile is resolved through the same `normalizeProfile()` path as inline authoring. Canonical point order, winding, holes, self-intersection rules, and topology compatibility remain authoritative. Resolution happens before hashing/cache lookup, so identical profile content under different IDs produces identical dependent geometry identity.
 
 Profiles do not create ResourceGraph nodes and do not add renderer semantics. Imported Object 0.1 documents namespace local profile IDs and rewrite extrude/sweep/profile-station/loft references. Architecture `constructionTrim.profile` remains inline-only for rc.30; broadening architecture lowering to resource-aware profile context is intentionally outside Step 6.
-## Generic scalar fields (rc.31)
+## Scalar fields
 
 World 0.9 may define reusable scalar fields under the top-level `fields` map. A `ScalarFieldDefinition` is renderer-neutral mathematical data that evaluates `position -> value`.
 

@@ -1,28 +1,32 @@
 # Sekai64 renderer
 
-Install:
+Use this adapter to render an Anyo world in a browser. Install the packages:
 
-```bash
-npm install @blcklab/anyo @blcklab/sekai64
+```sh
+npm install @blcklab/anyo@next @blcklab/sekai64@next
 ```
 
-Use:
+Add `<canvas id="world"></canvas>` to your page. Serve your world JSON at `/world.json` and run this from your app's JavaScript entry point:
 
-```ts
+```js
 import { createWorld, explorableBuildingPreset } from '@blcklab/anyo'
 import { Sekai64Renderer } from '@blcklab/anyo/renderer-sekai64'
 
 const renderer = new Sekai64Renderer({
-  canvas,
+  canvas: document.querySelector('#world'),
   backend: 'auto',
   antialias: true,
   pixelRatio: Math.min(devicePixelRatio, 2),
 })
 
 const world = createWorld({ renderer, plugins: explorableBuildingPreset() })
-await world.load(document)
+
+await world.load('/world.json')
+await world.whenReady()
 world.start()
 ```
+
+Call `await world.disposeAsync()` when your app removes the scene.
 
 ## Primitive mapping
 
@@ -57,9 +61,9 @@ Images use `ImageMesh.setSource()` and models use the glTF loader. Loads are ind
 Use `getDiagnostics()`, `getMetrics()`, and `whenIdle()`. Reported backend and features come from Sekai64’s actual engine capabilities.
 
 
-## Resource DAG realization (S12)
+## Render a resource graph
 
-`@blcklab/anyo/renderer-sekai64` can now realize the S9-S11 resource graph directly. For an already-mounted `Sekai64Renderer`, use the convenience bridge:
+Use `createSekai64RendererResourceAdapter()` to realize a [resource graph](resources.md) on an already-mounted renderer:
 
 ```ts
 import { createSekai64RendererResourceAdapter } from '@blcklab/anyo/renderer-sekai64'
@@ -69,5 +73,3 @@ await resources.transition(graph)
 ```
 
 The factory uses `renderer.getNativeAccess()` and registers each realized semantic instance through the existing external-node identity bridge, so trusted resource-graph nodes can participate in Sekai64/Anyo picking identity while the adapter remains responsible for their lifetime. The renderer itself does not own the resource DAG.
-
-S12 does not modify the Sekai64 package and does not replace the legacy compiled-world mount path. It is an additive bridge for the procedural/resource pipeline.

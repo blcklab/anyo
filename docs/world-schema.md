@@ -1,37 +1,23 @@
 # World schema
 
-The default package schema remains the stable 0.7 contract:
+Set `version` in your world JSON and use the matching schema in your editor. The package's unversioned `@blcklab/anyo/schema` export points to World 0.7.
 
-```txt
-@blcklab/anyo/schema
-@blcklab/anyo/schema/0.7
-schemas/world-0.7.schema.json
-```
+| Version | Use it for | Schema export |
+| --- | --- | --- |
+| 0.7 | Existing primitive and building worlds | `@blcklab/anyo/schema/0.7` |
+| 0.8 | Reusable procedural geometry and construction | `@blcklab/anyo/schema/0.8` |
+| 0.9 | Compositions, object imports, and reusable curves, profiles, and fields | `@blcklab/anyo/schema/0.9` |
 
-Use 0.7 for existing primitive/building worlds:
-
-```json
-{
-  "$schema": "./node_modules/@blcklab/anyo/schemas/world-0.7.schema.json",
-  "version": "0.7"
-}
-```
-
-S14 adds the opt-in 0.8 procedural authoring contract:
-
-```txt
-@blcklab/anyo/schema/0.8
-schemas/world-0.8.schema.json
-```
+For example, a World 0.9 file beside your app's `node_modules` can use:
 
 ```json
 {
-  "$schema": "./node_modules/@blcklab/anyo/schemas/world-0.8.schema.json",
-  "version": "0.8"
+  "$schema": "./node_modules/@blcklab/anyo/schemas/world-0.9.schema.json",
+  "version": "0.9"
 }
 ```
 
-`building` remains optional. Entity-only and empty worlds remain valid. Existing 0.2 through 0.6 documents migrate automatically to 0.7; 0.7 is not silently promoted to 0.8.
+You can start with an empty world and add entities or a building as you go. World documents from 0.2 through 0.6 migrate automatically to 0.7. Set 0.8 or 0.9 explicitly when you use features from those versions.
 
 ## Top-level fields
 
@@ -63,11 +49,14 @@ World 0.8 additionally accepts reusable top-level `geometries`.
 
 ## Procedural authoring in 0.8
 
-A reusable geometry definition is referenced by a normal stable entity id:
+Use the `entitiesPlugin()` from `@blcklab/anyo/entities` when loading procedural entities in a headless world. The [Sekai64 quick start](sekai64.md) includes it through the building preset.
+
+Give a reusable shape a name in `geometries`, then use that name in an entity:
 
 ```json
 {
   "version": "0.8",
+  "materials": { "graphite": { "baseColor": "#333333" } },
   "geometries": {
     "desk": {
       "kind": "roundedBox",
@@ -90,13 +79,13 @@ A reusable geometry definition is referenced by a normal stable entity id:
 
 Procedural entities may also opt into the existing Anyo collision system with `collision: true` or the more explicit schema-0.8 `collisionPolicy` field. `geometry` supports transformed `bounds` collision. S7 `construction` supports `semantic`/`parts` collision, which lowers the same solid parts used by construction so wall door/window openings remain traversable. `none` disables procedural collision.
 
-See `docs/migrations/MIGRATION_WORLD_0.8.md` for the full S14 contract and compatibility boundary.
+See the [World 0.8 migration guide](migrations/MIGRATION_WORLD_0.8.md) for compatibility details.
 
-## Canonical reusable authoring in World 0.9
+## World 0.9 compositions and object imports
 
-For new reusable authoring, use top-level `compositions` plus entity `composition` references. Legacy `prefabs` plus `use` remain supported for backward compatibility and are not removed by World 0.9.
+Use top-level `compositions` to define groups you want to reuse. Add a `composition` reference to place a group in your scene. Existing worlds can still use `prefabs` and `use`. See the [JSON-first example](https://github.com/blcklab/anyo/tree/master/examples/json-first-architecture) for world and object document authoring.
 
-World 0.9 compositions may expose a deliberately small public parameter interface. A parameter is only a typed name for an existing RFC 6901 JSON-Pointer template path; it is not an expression, script, or callback.
+A composition can expose named, typed parameters. Each parameter points to a field in the template using an RFC 6901 JSON Pointer.
 
 ```json
 {
