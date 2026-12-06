@@ -1,14 +1,14 @@
 <p align="center">
-  <img src="docs/logo.png" alt="Anyo logo" width="110" />
+  <img src="https://cdn.jsdelivr.net/gh/blcklab/anyo@master/docs/logo.png" alt="Anyo logo" width="110" />
 </p>
 
 # Anyo
 
 <p align="left">
-  <a href="https://www.npmjs.com/package/@blcklab/anyo"><img src="https://img.shields.io/npm/v/@blcklab/anyo/next?style=flat-square" alt="npm next version" /></a>
-  <a href="https://www.npmjs.com/package/@blcklab/anyo"><img src="https://img.shields.io/npm/dm/@blcklab/anyo?style=flat-square" alt="Monthly npm downloads" /></a>
-  <a href="https://github.com/blcklab/anyo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/blcklab/anyo/ci.yml?branch=master&amp;style=flat-square" alt="CI status" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/blcklab/anyo?style=flat-square" alt="MIT license" /></a>
+  <a href="https://www.npmjs.com/package/@blcklab/anyo"><img src="https://img.shields.io/npm/v/@blcklab/anyo/next?style=flat-square&amp;logo=npm&amp;logoColor=white" alt="npm next version" /></a>
+  <a href="https://www.npmjs.com/package/@blcklab/anyo"><img src="https://img.shields.io/npm/dm/@blcklab/anyo?style=flat-square&amp;logo=npm&amp;logoColor=white" alt="Monthly npm downloads" /></a>
+  <a href="https://github.com/blcklab/anyo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/blcklab/anyo/ci.yml?branch=master&amp;style=flat-square&amp;logo=githubactions&amp;logoColor=white" alt="CI status" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/blcklab/anyo?style=flat-square&amp;logo=opensourceinitiative&amp;logoColor=white" alt="MIT license" /></a>
 </p>
 
 Anyo is a JavaScript runtime for 3D worlds on the web. Describe your scene in JSON, then load it in a browser with a renderer or run it headlessly in Node.js.
