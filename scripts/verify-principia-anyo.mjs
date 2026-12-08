@@ -7,7 +7,7 @@ const packageRoot = resolve(process.argv[2] || 'node_modules/@blcklab/anyo');
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const metadata = JSON.parse(await readFile(resolve(packageRoot, 'package.json'), 'utf8'));
 assert.equal(metadata.name, '@blcklab/anyo');
-assert.equal(metadata.version, '0.11.0-rc.37');
+assert.equal(metadata.version, '0.11.0-rc.38');
 const core = await import(pathToFileURL(resolve(packageRoot, 'dist/esm/index.js')));
 const geometry = await import(pathToFileURL(resolve(packageRoot, 'dist/esm/geometry/index.js')));
 const exampleRoot = resolve(projectRoot, '.principia/playground/anyo/examples');

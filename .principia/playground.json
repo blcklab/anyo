@@ -10,7 +10,7 @@
       "asset": {
         "provider": "jsdelivr-npm",
         "package": "@blcklab/anyo",
-        "version": "0.11.0-rc.37",
+        "version": "0.11.0-rc.38",
         "path": "dist/esm/index.js"
       },
       "imports": [
@@ -19,7 +19,7 @@
           "asset": {
             "provider": "jsdelivr-npm",
             "package": "@blcklab/anyo",
-            "version": "0.11.0-rc.37",
+            "version": "0.11.0-rc.38",
             "path": "dist/esm/geometry/index.js"
           }
         }

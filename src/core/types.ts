@@ -2290,6 +2290,8 @@ export interface RendererAdapter {
   onDiagnostic?(listener: (diagnostic: RendererDiagnostic) => void): () => void
   getAssetProgress?(): RendererAssetProgress
   onAssetProgress?(listener: (progress: RendererAssetProgress) => void): () => void
+  /** Wait for entry-critical assets; optional renderers default to whenIdle. */
+  whenCriticalAssetsReady?(): Promise<void>
   whenIdle?(): Promise<void>
   disposeAsync?(): Promise<void>
   dispose(): void

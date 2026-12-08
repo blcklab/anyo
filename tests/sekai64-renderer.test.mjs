@@ -825,3 +825,186 @@ test('Sekai64 spot lights stay active while unsupported spot shadow/decay reques
   assert.equal(codes.has('ANYO_SEKAI64_SPOT_DECAY_UNSUPPORTED'), true)
   renderer.dispose()
 })
+
+// M4.2: exercise the actual World -> ResourceGraph -> Sekai64 adapter, using
+// controlled asset completion rather than a real GPU or network.
+const { createWorld } = await import('../dist/esm/core/index.js')
+const { entitiesPlugin } = await import('../dist/esm/entities/index.js')
+function m42Fixture() {
+  return { version: '0.9', assets: { model: { type: 'model', format: 'glb', src: 'https://example.test/model.glb' } }, entities: [
+    { id: 'decoration', type: 'model', asset: 'model', loading: 'lazy', collision: false, position: [2, 1, 3] },
+    { id: 'critical', type: 'model', asset: 'model', collision: false },
+    { id: 'solid', type: 'model', asset: 'model', loading: 'lazy', collision: true },
+    { id: 'floor', type: 'box', size: [10, 1, 10], collision: true },
+  ] }
+}
+function m42World(progressiveAssets, deferredLoad) {
+  const requests = []
+  const renderer = new Sekai64Renderer({ canvas: canvas(), engineFactory: engineFactory(), progressiveAssets, assetConcurrency: 1 })
+  // Replace only the built-in loader's IO in this test; use real ResourceGraph and renderer code.
+  renderer.assetLoaders.resolve('model', 'glb').load = async request => {
+    requests.push(request)
+    if (request.id === 'decoration:content') return deferredLoad(request)
+    return new Node({ id: request.id })
+  }
+  const world = createWorld({ renderer, plugins: [entitiesPlugin()], autoResize: false })
+  return { world, renderer, requests }
+}
+function m42Deferred() {
+  let resolve, reject
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej })
+  return { promise, resolve, reject }
+}
+test('M4.2 retains ResourceGraph ownership and colliders while marked decoration finishes in background', async () => {
+  const gate = m42Deferred()
+  const { world, renderer, requests } = m42World(true, () => gate.promise)
+  try {
+    await world.load(m42Fixture())
+    await world.whenCriticalAssetsReady()
+    const scene = renderer.getNativeAccess().scene
+    const placeholder = scene.require('decoration')
+    assert.deepEqual(placeholder.position.toArray(), [2, 1, 3])
+    assert.equal(placeholder.children.length, 0)
+    assert.ok(scene.require('critical'))
+    assert.ok(scene.require('solid'))
+    assert.ok(world.compiled.colliders.some(collider => collider.entityId === 'solid'))
+    assert.ok(world.compiled.colliders.some(collider => collider.entityId === 'floor'))
+    assert.equal(requests.at(-1).id, 'decoration:content')
+    assert.equal(world.getAssetProgress().loading, 1)
+    let idle = false
+    const wait = world.whenIdle().then(() => { idle = true })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(idle, false)
+    const child = new Node({ id: 'decoration:content' })
+    gate.resolve(child)
+    await wait
+    assert.equal(placeholder.children[0], child)
+    assert.equal(scene.require('decoration'), placeholder)
+    assert.equal(world.getAssetProgress().ratio, 1)
+  } finally { await world.disposeAsync() }
+})
+
+test('M4.2 default path remains eager and ignores lazy decoration metadata', async () => {
+  const { world, renderer, requests } = m42World(false, () => { throw Error('unexpected deferral') })
+  try {
+    await world.load(m42Fixture())
+    await world.whenCriticalAssetsReady()
+    assert.ok(renderer.getNativeAccess().scene.require('decoration'))
+    assert.ok(requests.some(request => request.id === 'decoration'))
+    assert.ok(!requests.some(request => request.id.endsWith(':content')))
+  } finally { await world.disposeAsync() }
+})
+
+test('M4.2 cancels deferred requests on replacement and disposes late nodes', async () => {
+  const gate = m42Deferred()
+  const { world, renderer, requests } = m42World(true, () => gate.promise)
+  try {
+    await world.load(m42Fixture())
+    await world.whenCriticalAssetsReady()
+    const request = requests.find(request => request.id === 'decoration:content')
+    assert.ok(request)
+    await world.load({ version: '0.9', entities: [{ id: 'replacement', type: 'box' }] })
+    assert.equal(request.signal.aborted, true)
+    const late = new Node({ id: 'decoration:content' })
+    gate.resolve(late)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(late.disposed, true)
+    assert.ok(!renderer.getNativeAccess().scene.children.some(node => node.id === 'decoration'))
+  } finally { await world.disposeAsync() }
+})
+
+test('M4.2 optional asset errors are reported and full idle still settles', async () => {
+  const gate = m42Deferred()
+  const { world, renderer } = m42World(true, () => gate.promise)
+  try {
+    await world.load(m42Fixture())
+    await world.whenCriticalAssetsReady()
+    gate.reject(Error('decoration unavailable'))
+    await world.whenIdle()
+    assert.equal(world.getAssetProgress().failed, 1)
+    assert.ok(renderer.getDiagnostics().some(diagnostic => diagnostic.code === 'ANYO_SEKAI64_ASSET_LOAD_FAILED'))
+  } finally { await world.disposeAsync() }
+})
+
+test('M4.2 bounds background asset loads to two and queues remaining decorative models', async () => {
+  const gates = []
+  const renderer = new Sekai64Renderer({ canvas: canvas(), engineFactory: engineFactory(), progressiveAssets: true, assetConcurrency: 6 })
+  renderer.assetLoaders.resolve('model', 'glb').load = async request => {
+    const gate = m42Deferred()
+    gates.push({ gate, request })
+    return gate.promise
+  }
+  const world = createWorld({ renderer, plugins: [entitiesPlugin()], autoResize: false })
+  try {
+    const fixture = m42Fixture()
+    fixture.entities = Array.from({ length: 5 }, (_, index) => ({ id: `decor-${index}`, type: 'model', asset: 'model', loading: 'lazy', collision: false }))
+    await world.load(fixture)
+    await world.whenCriticalAssetsReady()
+    assert.equal(gates.length, 2)
+    assert.equal(world.getAssetProgress().queued, 3)
+    for (let index = 0; index < 5; index++) {
+      const { gate, request } = gates[index]
+      gate.resolve(new Node({ id: request.id }))
+      await new Promise(resolve => setImmediate(resolve))
+      assert.ok(world.getAssetProgress().loading <= 2)
+    }
+    await world.whenIdle()
+    assert.equal(world.getAssetProgress().loaded, 5)
+  } finally { await world.disposeAsync() }
+})
+
+// M4.3: author-selected decorative visibility gates preserve the actual resource node.
+test('M4.3 near-first queue uses authored spawn and retains all deferred loads', async () => {
+  const requests = []
+  const renderer = new Sekai64Renderer({ canvas: canvas(), engineFactory: engineFactory(), progressiveAssets: true, distanceActivation: true, assetConcurrency: 1 })
+  renderer.assetLoaders.resolve('model', 'glb').load = async request => { requests.push(request.id); return new Node({ id: request.id }) }
+  const world = createWorld({ renderer, plugins: [entitiesPlugin()], autoResize: false })
+  try {
+    const fixture = m42Fixture()
+    fixture.exploration = { spawn: { position: [20, 0, 0] } }
+    fixture.entities = [100, 21, 40].map((x,i) => ({id:`prop-${i}`,type:'model',asset:'model',loading:'lazy',collision:false,position:[x,0,0]}))
+    await world.load(fixture); await world.whenIdle()
+    assert.deepEqual(requests, ['prop-1:content','prop-2:content','prop-0:content'])
+    assert.equal(world.getAssetProgress().loaded,3)
+  } finally { await world.disposeAsync() }
+})
+
+test('M4.3 bounds-aware distance gate hides and restores only opted-in geometry with hysteresis', async () => {
+  const renderer = new Sekai64Renderer({ canvas: canvas(), engineFactory: engineFactory(), progressiveAssets: true, distanceActivation: true })
+  renderer.assetLoaders.resolve('model','glb').load = async request => {
+    const node = new Node({id:request.id});
+    const mesh = new Mesh({id:request.id+':mesh',geometry:new BoxGeometry({width:2,height:2,depth:2}),material:new StandardMaterial(),ownsResources:true})
+    mesh.position.set(20,0,0); node.add(mesh); return node
+  }
+  const world = createWorld({renderer,plugins:[entitiesPlugin()],autoResize:false})
+  try {
+    const fixture=m42Fixture(); fixture.data={decorationDistance:{decoration:20,solid:20,critical:20}}
+    await world.load(fixture); await world.whenIdle()
+    const scene=renderer.getNativeAccess().scene, decoration=scene.require('decoration')
+    const gate=scene.require('decoration:distance-gate'); const content=scene.require('decoration:content')
+    assert.equal(content.parent,gate); assert.equal(gate.parent,decoration)
+    assert.equal(renderer.getDecorationStats().tracked,1)
+    const move=(x)=>{renderer.camera.setPosition([x,1,3]);renderer.lastDistanceCheck=-Infinity;renderer.render()}
+    move(22); assert.equal(gate.visible,true)
+    move(60); assert.equal(gate.visible,false); assert.equal(content.visible,true); assert.equal(decoration.visible,true)
+    move(45); assert.equal(gate.visible,false)
+    move(40); assert.equal(gate.visible,true)
+    assert.equal(renderer.getDecorationStats().hidden,0)
+    assert.equal(world.compiled.colliders.length>0,true)
+    await world.load({version:'0.9',entities:[{id:'replacement',type:'box'}]})
+    assert.equal(renderer.getDecorationStats().tracked,0); assert.equal(gate.disposed,true)
+  } finally { await world.disposeAsync() }
+})
+
+test('M4.3 defaults off; invalid authored distances fail open', async () => {
+  for (const [enabled,distance] of [[false,20],[true,0],[true,'20']]) {
+    const renderer = new Sekai64Renderer({ canvas: canvas(), engineFactory: engineFactory(), progressiveAssets: true, distanceActivation:enabled })
+    renderer.assetLoaders.resolve('model','glb').load=async request=>new Mesh({id:request.id,geometry:new BoxGeometry(),material:new StandardMaterial(),ownsResources:true})
+    const world=createWorld({renderer,plugins:[entitiesPlugin()],autoResize:false})
+    try {
+      const fixture=m42Fixture(); fixture.data={decorationDistance:{decoration:distance}}; await world.load(fixture);await world.whenIdle()
+      assert.equal(renderer.getDecorationStats().tracked,0)
+      assert.equal(renderer.getNativeAccess().scene.require('decoration:content').parent.id,'decoration')
+    } finally {await world.disposeAsync()}
+  }
+})

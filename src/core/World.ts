@@ -359,6 +359,13 @@ export class World {
     this.assertReady()
   }
 
+  async whenCriticalAssetsReady(): Promise<void> {
+    await this.whenReady()
+    if (this.renderer.whenCriticalAssetsReady) await this.renderer.whenCriticalAssetsReady()
+    else await this.renderer.whenIdle?.()
+    await this.runtimeTransformQueue
+  }
+
   async whenIdle(): Promise<void> {
     await this.whenReady()
     await this.renderer.whenIdle?.()

@@ -2,6 +2,7 @@ import * as Sekai64Package from '@blcklab/sekai64'
 import {
   AmbientLight,
   BoxGeometry,
+  Box3,
   Color,
   CylinderGeometry,
   DirectionalLight,
@@ -72,6 +73,7 @@ import { toSekaiTextOptions } from './textOptions.js'
 import { normalizeEnvironmentDefinition } from '../core/visualContract.js'
 import { createSekai64ResourceAdapterFromNativeAccess, type Sekai64ResourceAdapter } from './Sekai64ResourceAdapter.js'
 import { createResourceAssetLoaderOptions } from './resourceAssetHooks.js'
+import type { AssetResource, InstanceResource } from '../resources/types.js'
 
 const RENDER_MASK_LIMIT = 0x7fff
 const PICKING_SHIFT = 16
@@ -112,6 +114,10 @@ export interface Sekai64RendererOptions {
     bevelSegments?: number
   }
   assetConcurrency?: number
+  /** Prioritize explicitly lazy, non-interactive decorative GLBs at startup. Default: false. */
+  progressiveAssets?: boolean
+  /** Opt in to near-first deferred loading and authored decoration distance culling. */
+  distanceActivation?: boolean
   assetLoaders?: readonly AssetLoaderRegistration<Node>[]
   /** Optional Sekai64 renderer modules installed with the engine lifecycle. */
   modules?: readonly RendererModule[]
@@ -166,11 +172,14 @@ interface InstanceBinding {
 
 interface PendingAsset {
   primitiveId: string
+  deferred: boolean
+  position?: Vec3
   promise: Promise<void>
 }
 
 interface QueuedAsset {
   primitiveId: string
+  pending: PendingAsset
   generation: number
   run: () => Promise<void>
   resolve: () => void
@@ -470,6 +479,9 @@ export class Sekai64Renderer implements RendererAdapter {
   private readonly assetProgressListeners = new Set<(progress: RendererAssetProgress) => void>()
   private readonly pendingAssets = new Map<string, PendingAsset>()
   private readonly assetQueue: QueuedAsset[] = []
+  private readonly distanceGates = new Map<Node, { distance: number; meshes: Mesh[] }>()
+  private lastDistanceCheck = -Infinity
+  private stagingAssets = false
   private activeAssetLoads = 0
   private assetLoaded = 0
   private assetFailed = 0
@@ -568,7 +580,11 @@ export class Sekai64Renderer implements RendererAdapter {
     this.assertAlive()
     const started = now()
     const engine = await this.ensureEngine()
-    if (this.resourceAdapter) { await this.resourceAdapter.dispose(); this.resourceAdapter = null }
+    // Do not start more optional requests while the old graph is retiring.
+    this.stagingAssets = true
+    try {
+      if (this.resourceAdapter) { await this.resourceAdapter.dispose(); this.resourceAdapter = null }
+    } finally { this.stagingAssets = false }
     this.clearMountedWorld()
     this.document = document
     this.compiled = compiled
@@ -612,15 +628,21 @@ export class Sekai64Renderer implements RendererAdapter {
     }
 
     this.installEnvironment(document)
-    this.mountPrimitiveBatches(compiled.primitives, generation)
-    this.mountParticleEmitters(compiled.entities ?? [])
-    this.mountPointFields(compiled.entities ?? [])
-    if (compiled.resourceGraph) {
-      const native = this.getNativeAccess()
-      if (!native) throw new Error('Sekai64 native access is unavailable for Anyo ResourceGraph realization.')
-      this.resourceAdapter = createSekai64ResourceAdapterFromNativeAccess(native, createResourceAssetLoaderOptions(this.assetLoaders))
-      await this.resourceAdapter.transition(compiled.resourceGraph)
+    this.stagingAssets = true
+    try {
+      this.mountPrimitiveBatches(compiled.primitives, generation)
+      this.mountParticleEmitters(compiled.entities ?? [])
+      this.mountPointFields(compiled.entities ?? [])
+      if (compiled.resourceGraph) {
+        const native = this.getNativeAccess()
+        if (!native) throw new Error('Sekai64 native access is unavailable for Anyo ResourceGraph realization.')
+        this.resourceAdapter = createSekai64ResourceAdapterFromNativeAccess(native, createResourceAssetLoaderOptions(this.assetLoaders, (instance, resource, load) => this.deferResourceModel(instance, resource, load)))
+        await this.resourceAdapter.transition(compiled.resourceGraph)
+      }
+    } finally {
+      this.stagingAssets = false
     }
+    this.drainAssetQueue()
     this.metrics.mountDurationMs = now() - started
     this.metrics.mountedPrimitives = compiled.primitives.length
     this.metrics.pendingAssets = this.pendingAssets.size
@@ -633,6 +655,8 @@ export class Sekai64Renderer implements RendererAdapter {
   ): Promise<void> {
     const started = now()
     this.assertAlive()
+    // Runtime graph edits may change eligibility; fail open rather than hide edited entities.
+    this.restoreDistanceGates()
     this.document = document
     this.compiled = compiled
 
@@ -694,7 +718,7 @@ export class Sekai64Renderer implements RendererAdapter {
           if (!this.resourceAdapter && compiled.resourceGraph) {
             const native = this.getNativeAccess()
             if (!native) throw new Error('Sekai64 native access is unavailable for Anyo ResourceGraph realization.')
-            this.resourceAdapter = createSekai64ResourceAdapterFromNativeAccess(native, createResourceAssetLoaderOptions(this.assetLoaders))
+            this.resourceAdapter = createSekai64ResourceAdapterFromNativeAccess(native, createResourceAssetLoaderOptions(this.assetLoaders, (instance, resource, load) => this.deferResourceModel(instance, resource, load)))
           }
           await this.resourceAdapter?.transition(compiled.resourceGraph ?? null)
           if (!compiled.resourceGraph && this.resourceAdapter) { await this.resourceAdapter.dispose(); this.resourceAdapter = null }
@@ -891,6 +915,7 @@ export class Sekai64Renderer implements RendererAdapter {
     this.primitiveCache.delete(primitiveId)
     this.interactivePrimitiveIds.delete(primitiveId)
     this.pendingAssets.delete(primitiveId)
+    this.drainAssetQueue()
   }
 
   setPrimitiveVisibility(primitiveId: string, visible: boolean): void {
@@ -974,6 +999,7 @@ export class Sekai64Renderer implements RendererAdapter {
     this.assertAlive()
     if (!this.engine || !this.scene) return
     const frameTime = now()
+    this.updateDistanceGates(frameTime)
     const particleDelta = this.lastParticleFrameTime > 0 ? Math.min(0.25, Math.max(0, (frameTime - this.lastParticleFrameTime) / 1000)) : 0
     this.lastParticleFrameTime = frameTime
     for (const emitter of this.particleEmitters.values()) emitter.update(particleDelta, this.activeCamera)
@@ -1150,6 +1176,16 @@ export class Sekai64Renderer implements RendererAdapter {
     }
     this.metrics.pendingAssets = this.pendingAssets.size
     return { ...this.metrics }
+  }
+
+  /** Structural mount and all non-deferred renderer tasks must be complete before entry. */
+  async whenCriticalAssetsReady(): Promise<void> {
+    if (!this.options.progressiveAssets) return this.whenIdle()
+    for (;;) {
+      const pending = [...this.pendingAssets.values()].filter(entry => !entry.deferred)
+      if (!pending.length) return
+      await Promise.allSettled(pending.map(entry => entry.promise))
+    }
   }
 
   async whenIdle(): Promise<void> {
@@ -1492,6 +1528,113 @@ export class Sekai64Renderer implements RendererAdapter {
     return node
   }
 
+  private deferResourceModel(
+    instance: InstanceResource, resource: AssetResource,
+    load: (signal: AbortSignal, id: string) => Promise<Node>,
+  ): Node | undefined {
+    if (!this.options.progressiveAssets || !this.stagingAssets) return undefined
+    const entityId = instance.metadata?.entityId
+    const entity = typeof entityId === 'string' ? this.document?.entities.find(candidate => candidate.id === entityId) : undefined
+    const compiled = typeof entityId === 'string' ? this.compiled?.entityById.get(entityId) : undefined
+    const asset = resource.definition
+    // Explicit top-level decoration only. The complete ResourceGraph and collision world
+    // still mount atomically. Unknown, interactive or animated content stays eager.
+    if (!entity || !compiled || entity.loading !== 'lazy' || entity.type !== 'model' || entity.collision !== false
+      || entity.interaction || entity.trigger || entity.audio || entity.components?.length || entity.children?.length
+      || entity.events && Object.keys(entity.events).length || entity.data && Object.keys(entity.data).length
+      || entity.extensions && Object.keys(entity.extensions).length || entity.lod?.length || compiled.parentId
+      || compiled.components?.some(component => component.type !== 'anyo.collider' || component.enabled !== false) || compiled.resourceInstanceIds.length !== 1
+      || this.compiled?.colliders.some(collider => collider.entityId === entityId)
+      || asset.type !== 'model' || asset.format?.toLowerCase() !== 'glb' || asset.preload === true || asset.loading === 'eager'
+      || asset.options || asset.dependencies?.length || asset.lod?.length || instance.materials.length
+      || instance.materialBindings && Object.keys(instance.materialBindings).length || instance.frame) return undefined
+
+    const generation = this.mountGeneration
+    const authoredDocument = this.document
+    const key = `resource-deferred:${instance.id}`
+    const placeholder = new Node({ id: instance.instanceId, name: instance.instanceId })
+    const controller = this.createAssetController(key)
+    let distanceGate: Node | undefined
+    placeholder.once('disposed', () => {
+      if (distanceGate) this.distanceGates.delete(distanceGate)
+      controller.abort()
+      if (this.assetControllers.get(key) === controller) {
+        this.assetControllers.delete(key)
+        if (this.pendingAssets.delete(key)) this.assetTotal = Math.max(0, this.assetTotal - 1)
+        this.metrics.pendingAssets = this.pendingAssets.size
+        this.emitAssetProgress()
+        this.drainAssetQueue()
+      }
+    })
+    this.trackAsset(key, async () => {
+      if (placeholder.disposed || controller.signal.aborted) return
+      const model = await load(controller.signal, `${instance.instanceId}:content`)
+      if (placeholder.disposed || controller.signal.aborted || generation !== this.mountGeneration) {
+        model.dispose()
+        return
+      }
+      try {
+        const distance = authoredDocument === this.document ? this.decorationDistance(entity.id) : undefined
+        if (distance !== undefined) {
+          // Separate visibility gate: author/model visibility and semantic identity stay intact.
+          const meshes: Mesh[] = []
+          model.traverse(node => { if (node instanceof Mesh) meshes.push(node) })
+          if (meshes.length && meshes.every(mesh => !(mesh instanceof InstancedMesh) && !mesh.geometry.disposed)) {
+            distanceGate = new Node({ id: `${instance.instanceId}:distance-gate` })
+            placeholder.add(distanceGate)
+            distanceGate.add(model)
+            this.distanceGates.set(distanceGate, { distance, meshes })
+            this.lastDistanceCheck = -Infinity
+          } else placeholder.add(model)
+        } else placeholder.add(model)
+      } catch (error) { distanceGate?.dispose(); model.dispose(); throw error }
+    }, generation, true, instance.transform.position)
+    return placeholder
+  }
+
+  private decorationDistance(entityId: string): number | undefined {
+    if (!this.options.distanceActivation) return undefined
+    const config = this.document?.data?.decorationDistance
+    if (!config || typeof config !== 'object' || Array.isArray(config) || !Object.hasOwn(config, entityId)) return undefined
+    const distance = (config as Record<string, unknown>)[entityId]
+    return typeof distance === 'number' && Number.isFinite(distance) && distance >= 10 && distance <= 500 ? distance : undefined
+  }
+
+  /** Local diagnostics; this is visibility culling, not resource eviction. */
+  getDecorationStats(): { tracked: number; hidden: number } {
+    return { tracked: this.distanceGates.size, hidden: [...this.distanceGates.keys()].filter(node => !node.visible).length }
+  }
+
+  private restoreDistanceGates(): void {
+    for (const gate of this.distanceGates.keys()) if (!gate.disposed) gate.visible = true
+    this.distanceGates.clear()
+  }
+
+  private updateDistanceGates(frameTime: number): void {
+    if (!this.distanceGates.size || !this.scene) return
+    if (this.xr.state === 'active') {
+      for (const gate of this.distanceGates.keys()) if (!gate.disposed) gate.visible = true
+      this.lastDistanceCheck = -Infinity
+      return
+    }
+    if (frameTime - this.lastDistanceCheck < 250) return
+    this.lastDistanceCheck = frameTime
+    this.scene.updateWorldMatrix()
+    const camera = this.activeCamera.position
+    for (const [gate, entry] of this.distanceGates) {
+      if (gate.disposed) { this.distanceGates.delete(gate); continue }
+      const bounds = new Box3()
+      let valid = true
+      for (const mesh of entry.meshes) {
+        if (mesh.disposed || mesh.geometry.disposed || mesh.geometry.bounds.isEmpty()) { valid = false; break }
+        bounds.expandByBox(mesh.geometry.bounds.clone().applyMatrix4(mesh.worldMatrix))
+      }
+      const distance = valid && !bounds.isEmpty() ? bounds.distanceToPoint(camera) : NaN
+      // Hide beyond 120% of the authored radius; reveal within the radius.
+      gate.visible = !Number.isFinite(distance) || distance <= entry.distance * (gate.visible ? 1.2 : 1)
+    }
+  }
+
   private addModel(primitive: CompiledPrimitive, generation: number): void {
     const placeholder = new Node({ id: `${primitive.id}:loading`, name: primitive.id, visible: primitive.visible })
     this.applyTransform(placeholder, primitive)
@@ -1524,18 +1667,19 @@ export class Sekai64Renderer implements RendererAdapter {
       if (!model || typeof model !== 'object' || typeof model.dispose !== 'function') {
         throw new Error(`Loader for model/${format} did not return a Sekai64 Node-compatible object.`)
       }
-      if (generation !== this.mountGeneration || this.worldAbort?.signal.aborted || !this.nodes.has(primitive.id)) {
+      if (generation !== this.mountGeneration || this.worldAbort?.signal.aborted || controller.signal.aborted || this.nodes.get(primitive.id) !== placeholder) {
         model.dispose()
         return
       }
       placeholder.removeFromParent()
       placeholder.dispose()
-      this.applyTransform(model, primitive)
-      this.applyNodeMetadata(model, primitive)
-      this.parentFor(primitive).add(model)
+      const latest = this.primitiveCache.get(primitive.id) ?? primitive
+      this.applyTransform(model, latest)
+      this.applyNodeMetadata(model, latest)
+      this.parentFor(latest).add(model)
       this.nodes.set(primitive.id, model)
       this.primitiveByNode.set(model, primitive.id)
-      if (primitive.interaction) this.interactivePrimitiveIds.add(primitive.id)
+      if (latest.interaction) this.interactivePrimitiveIds.add(primitive.id)
     }), generation)
   }
 
@@ -1548,11 +1692,12 @@ export class Sekai64Renderer implements RendererAdapter {
     return controller
   }
 
-  private trackAsset(primitiveId: string, run: () => Promise<void>, generation: number): void {
+  private trackAsset(primitiveId: string, run: () => Promise<void>, generation: number, deferred = false, position?: Vec3): void {
     let resolveQueued: () => void = () => undefined
     const promise = new Promise<void>((resolve) => { resolveQueued = resolve })
-    this.assetQueue.push({ primitiveId, generation, run, resolve: resolveQueued })
-    this.pendingAssets.set(primitiveId, { primitiveId, promise })
+    const pending = { primitiveId, deferred, promise, ...(position ? { position } : {}) }
+    this.assetQueue.push({ primitiveId, generation, pending, run, resolve: resolveQueued })
+    this.pendingAssets.set(primitiveId, pending)
     this.assetTotal += 1
     this.metrics.pendingAssets = this.pendingAssets.size
     this.emitAssetProgress()
@@ -1562,10 +1707,33 @@ export class Sekai64Renderer implements RendererAdapter {
   private drainAssetQueue(): void {
     const concurrency = Math.max(1, Math.floor(this.options.assetConcurrency ?? 6))
     while (this.activeAssetLoads < concurrency && this.assetQueue.length > 0) {
-      const queued = this.assetQueue.shift()
+      // During mount, lazy work cannot occupy slots needed by critical assets.
+      // Outside mount, it starts automatically as soon as critical work settles.
+      const criticalPending = this.stagingAssets || [...this.pendingAssets.values()].some(entry => !entry.deferred)
+      let index = this.assetQueue.findIndex(entry => !entry.pending.deferred || (!criticalPending && this.activeAssetLoads < 2)
+        || this.pendingAssets.get(entry.primitiveId) !== entry.pending)
+      if (index < 0) break
+      // Critical work always wins. Rank remaining decorative work against the current view;
+      // before the first rendered frame use the authored spawn, when available.
+      if (this.options.distanceActivation && this.assetQueue[index]?.pending.deferred && !criticalPending) {
+        const critical = this.assetQueue.findIndex(entry => !entry.pending.deferred)
+        if (critical >= 0) index = critical
+        else {
+          const origin = this.lastParticleFrameTime > 0 ? this.camera.getPosition() : this.document?.exploration?.spawn?.position ?? this.camera.getPosition()
+          let best = Infinity
+          for (let i = 0; i < this.assetQueue.length; i++) {
+            const entry = this.assetQueue[i]
+            if (!entry || !entry.pending.deferred || this.activeAssetLoads >= 2) continue
+            const p = entry.pending.position
+            const distance = p ? Math.hypot(p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]) : Infinity
+            if (distance < best) { best = distance; index = i }
+          }
+        }
+      }
+      const [queued] = this.assetQueue.splice(index, 1)
       if (!queued) break
       const current = this.pendingAssets.get(queued.primitiveId)
-      if (!current || queued.generation !== this.mountGeneration || this.worldAbort?.signal.aborted) {
+      if (current !== queued.pending || queued.generation !== this.mountGeneration || this.worldAbort?.signal.aborted) {
         queued.resolve()
         continue
       }
@@ -1576,7 +1744,7 @@ export class Sekai64Renderer implements RendererAdapter {
         .then(queued.run)
         .catch((error: unknown) => {
           failed = true
-          if (queued.generation !== this.mountGeneration || this.worldAbort?.signal.aborted) return
+          if (queued.generation !== this.mountGeneration || this.worldAbort?.signal.aborted || this.pendingAssets.get(queued.primitiveId) !== current) return
           this.reportDiagnostic({
             severity: 'warning',
             code: 'ANYO_SEKAI64_ASSET_LOAD_FAILED',
@@ -2117,7 +2285,10 @@ export class Sekai64Renderer implements RendererAdapter {
     this.worldAbort = null
     for (const controller of this.assetControllers.values()) controller.abort()
     this.assetControllers.clear()
+    this.stagingAssets = false
     this.pendingAssets.clear()
+    this.distanceGates.clear()
+    this.lastDistanceCheck = -Infinity
     for (const queued of this.assetQueue.splice(0)) queued.resolve()
     if (this.scene) {
       for (const child of [...this.scene.children]) {
