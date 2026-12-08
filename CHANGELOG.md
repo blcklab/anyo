@@ -1,3 +1,9 @@
+## 0.11.0-rc.38
+
+- Opt-in deferred GLB decorations with critical-asset readiness, bounded concurrency and replacement-safe disposal.
+- Optional near-first scheduling and authored camera-distance visibility gates; eager loading remains the default.
+- Validate against Sekai64 0.8.0-rc.57.
+
 ## 0.11.0-rc.37
 
 ### Post-freeze Step 13 — external geometry-provider integration proof

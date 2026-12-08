@@ -1,5 +1,6 @@
 import { Node } from '@blcklab/sekai64'
 import type { AssetLoaderRegistration, AssetLoaderRegistry } from '@blcklab/sekai64/assets'
+import type { AssetResource, InstanceResource } from '../resources/types.js'
 import type { Sekai64RendererResourceAdapterOptions } from './Sekai64ResourceAdapter.js'
 
 interface PreparedAssetLoad {
@@ -18,6 +19,7 @@ interface PreparedAssetLoad {
  */
 export function createResourceAssetLoaderOptions(
   registry: AssetLoaderRegistry,
+  defer?: (instance: InstanceResource, resource: AssetResource, load: (signal: AbortSignal, id: string) => Promise<Node>) => Node | undefined,
 ): Pick<Sekai64RendererResourceAdapterOptions, 'prepareAsset' | 'createAssetInstance' | 'releaseAsset'> {
   return {
     prepareAsset({ resource }) {
@@ -38,15 +40,19 @@ export function createResourceAssetLoaderOptions(
     },
     async createAssetInstance({ instance, resource, prepared }) {
       if (!isPreparedAssetLoad(prepared)) throw new Error(`ANYO_SEKAI64_RESOURCE_ASSET_PREPARED_INVALID: ${resource.id}`)
-      const node = await prepared.loader.load({
-        type: prepared.type,
-        format: prepared.format,
-        src: prepared.src,
-        id: instance.instanceId,
-        ...(prepared.options ? { options: prepared.options } : {}),
-      })
-      if (!(node instanceof Node)) throw new Error(`ANYO_SEKAI64_RESOURCE_ASSET_NODE_REQUIRED: ${resource.id}`)
-      return node
+      const load = async (signal?: AbortSignal, id = instance.instanceId): Promise<Node> => {
+        const node = await prepared.loader.load({
+          type: prepared.type,
+          format: prepared.format,
+          src: prepared.src,
+          id,
+          ...(signal ? { signal } : {}),
+          ...(prepared.options ? { options: prepared.options } : {}),
+        })
+        if (!(node instanceof Node)) throw new Error(`ANYO_SEKAI64_RESOURCE_ASSET_NODE_REQUIRED: ${resource.id}`)
+        return node
+      }
+      return defer?.(instance, resource, load) ?? await load()
     },
     releaseAsset(_resource, _prepared) {
       // The prepared handle is only an immutable loader recipe. Each concrete
