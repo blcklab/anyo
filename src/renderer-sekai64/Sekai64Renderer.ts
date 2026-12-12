@@ -2117,7 +2117,7 @@ export class Sekai64Renderer implements RendererAdapter {
       })
       // Sky visibility is controlled by environment.sky.enabled. Stars are only one
       // procedural layer and must never decide whether the generated sky is the background.
-      renderer.setEnvironmentMap({ width: sky.width, height: sky.height, pixels: sky.toLdr(), intensity: environment.lighting.specularIntensity, rotation: environment.lighting.environmentRotation, background: true, backgroundIntensity: 1, label: sky.label })
+      renderer.setEnvironmentMap({ width: sky.width, height: sky.height, pixels: sky.toDisplayLinear(), format: 'rgba16f-linear', backgroundToneMapped: true, intensity: environment.lighting.specularIntensity, rotation: environment.lighting.environmentRotation, background: true, backgroundIntensity: 1, label: sky.label })
       sky.dispose()
     } else { this.runtimeProceduralCloudsActive = false; renderer.setProceduralClouds?.(undefined); renderer.setEnvironmentMap?.(undefined) }
     if (colorLutAsset && !this.options.colorGrading?.lut) this.queueColorLut(renderer as { setColorGrading?: (grading: Record<string, unknown>) => void }, colorLutAsset, lutIntensity)
@@ -2179,7 +2179,7 @@ export class Sekai64Renderer implements RendererAdapter {
       starDensity, starIntensity: stars?.intensity, starBrightnessVariation: stars?.brightnessVariation, starSizeVariation: stars?.sizeVariation,
       starColorTemperatureVariation: stars?.colorTemperatureVariation, starSeed: stars?.seed ?? environment.sky.seed, intensity: environment.lighting.diffuseIntensity,
     })
-    renderer.setEnvironmentMap({ width: sky.width, height: sky.height, pixels: sky.toLdr(), intensity: environment.lighting.specularIntensity, rotation: environment.lighting.environmentRotation, background: true, backgroundIntensity: 1, label: sky.label })
+    renderer.setEnvironmentMap({ width: sky.width, height: sky.height, pixels: sky.toDisplayLinear(), format: 'rgba16f-linear', backgroundToneMapped: true, intensity: environment.lighting.specularIntensity, rotation: environment.lighting.environmentRotation, background: true, backgroundIntensity: 1, label: sky.label })
     sky.dispose()
   }
 
