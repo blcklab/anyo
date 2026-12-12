@@ -86,8 +86,8 @@ try {
   if (typeof sekai.Sekai64Renderer !== 'function') throw new Error('Sekai64 renderer export smoke test failed.')
 
   const packageJson = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
-  if (packageJson.peerDependencies?.['@blcklab/sekai64'] !== '>=0.7.0 <0.8.0 || >=0.8.0-0 <0.9.0' || packageJson.peerDependenciesMeta?.['@blcklab/sekai64']?.optional !== true) {
-    throw new Error('Sekai64 must remain an optional >=0.7.0 <0.8.0 || >=0.8.0-0 <0.9.0 peer dependency.')
+  if (packageJson.peerDependencies?.['@blcklab/sekai64'] !== '>=0.8.0-rc.58 <0.9.0' || packageJson.peerDependenciesMeta?.['@blcklab/sekai64']?.optional !== true) {
+    throw new Error('Sekai64 must remain an optional >=0.8.0-rc.58 <0.9.0 peer dependency.')
   }
   console.log(`Verified npm package ${packageJson.name}@${packageJson.version}: ${metadata.size} bytes compressed.`)
 } finally {

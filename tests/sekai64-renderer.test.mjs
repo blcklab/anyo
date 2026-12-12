@@ -1008,3 +1008,26 @@ test('M4.3 defaults off; invalid authored distances fail open', async () => {
     } finally {await world.disposeAsync()}
   }
 })
+
+test('M4.5 authored and runtime skies upload pre-mapped high-precision pixels on both adapters', async () => {
+  for (const backend of ['webgl2','webgpu']) {
+    const records=[]
+    const renderer=new Sekai64Renderer({canvas:canvas(),engineFactory:engineFactory(backend,{},records)})
+    const world=document()
+    world.environment.sky={enabled:true,width:32,height:64,zenithColor:'#080808',horizonColor:'#242424',groundColor:'#080808',sunIntensity:0,cloudCoverage:0,haze:0}
+    await renderer.mount(compiled([]),world)
+    const native=records[0].nativeRenderer
+    const first=native.environmentMap
+    assert.ok(first.pixels instanceof Float32Array)
+    assert.equal(first.format,'rgba16f-linear');assert.equal(first.backgroundToneMapped,true)
+    const snapshot=first.pixels.slice()
+    const state={background:'#080808',sky:{zenithColor:'#101010',horizonColor:'#303030',groundColor:'#080808',sunColor:'#ffffff',sunDirection:[0,1,0],sunIntensity:0,haze:0},ambientLight:{color:'#ffffff',intensity:.2},sun:{color:'#ffffff',intensity:0,position:[0,1,0]}}
+    renderer.applyRuntimeEnvironmentState(state)
+    const next=native.environmentMap
+    assert.notEqual(next,first);assert.ok(next.pixels instanceof Float32Array);assert.equal(next.backgroundToneMapped,true);assert.equal(next.format,'rgba16f-linear');assert.notDeepEqual(next.pixels,snapshot)
+    renderer.applyRuntimeEnvironmentState(state);assert.equal(native.environmentMap,next)
+    assert.deepEqual(first.pixels,snapshot)
+    renderer.resetRuntimeEnvironmentState();assert.deepEqual(native.environmentMap.pixels,snapshot)
+    renderer.dispose()
+  }
+})

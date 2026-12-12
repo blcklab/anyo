@@ -228,6 +228,11 @@
 
 # Changelog
 
+## 0.11.0-rc.39
+
+- Upload authored and live procedural skies at half-float display-linear precision, preserving the accepted palette and avoiding duplicate tone mapping.
+- Require Sekai64 0.8.0-rc.58 or compatible newer 0.8 releases when using the optional Sekai64 adapter.
+
 ## 0.11.0-rc.16
 
 - Added the generic built-in `anyo.pointField` component through the existing namespaced component extension surface; World 0.8 and World 0.9 schema bytes remain unchanged.
