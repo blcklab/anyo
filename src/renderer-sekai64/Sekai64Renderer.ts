@@ -1023,7 +1023,7 @@ export class Sekai64Renderer implements RendererAdapter {
 
   pick(clientX: number, clientY: number): PickResult | null {
     this.assertAlive()
-    if (!this.scene || !this.capabilityState.picking) return null
+    if (!this.scene || !this.capabilityState.picking || this.interactivePrimitiveIds.size === 0) return null
     const rect = this.canvas.getBoundingClientRect()
     if (rect.width <= 0 || rect.height <= 0) return null
     const pointer: readonly [number, number] = [
@@ -1059,7 +1059,7 @@ export class Sekai64Renderer implements RendererAdapter {
 
   pickRay(origin: Vec3, direction: Vec3, options: RayPickOptions = {}): PickResult | null {
     this.assertAlive()
-    if (!this.scene || !this.capabilityState.picking) return null
+    if (!this.scene || !this.capabilityState.picking || this.interactivePrimitiveIds.size === 0) return null
     this.raycaster.ray.set(new Vector3(...origin), new Vector3(...direction))
     const hits = this.raycaster.intersectScene(this.scene, {
       precision: options.precision ?? (this.capabilityState.trianglePicking ? 'triangles' : 'bounds'),

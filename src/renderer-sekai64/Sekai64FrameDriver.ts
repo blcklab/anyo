@@ -4,6 +4,8 @@ import type { RendererFrameDriver } from '../core/types.js'
 export class Sekai64FrameDriver implements RendererFrameDriver {
   private callback: ((time: number) => void) | null = null
   private running = false
+  private windowGeneration = 0
+  private xrGeneration = 0
   private windowHandle: number | null = null
   private manager: XRSessionManager | null = null
   private frameSink: ((state: XRFrameState | null) => void) | null = null
@@ -23,12 +25,14 @@ export class Sekai64FrameDriver implements RendererFrameDriver {
   stop(): void {
     this.running = false
     this.stopWindowLoop()
+    this.xrGeneration += 1
     this.manager?.stop()
     this.callback = null
     this.frameSink?.(null)
   }
 
   activateXR(manager: XRSessionManager, frameSink: (state: XRFrameState | null) => void): void {
+    this.xrGeneration += 1
     this.manager?.stop()
     this.manager = manager
     this.frameSink = frameSink
@@ -37,6 +41,7 @@ export class Sekai64FrameDriver implements RendererFrameDriver {
   }
 
   deactivateXR(): void {
+    this.xrGeneration += 1
     this.manager?.stop()
     this.manager = null
     this.frameSink?.(null)
@@ -51,9 +56,11 @@ export class Sekai64FrameDriver implements RendererFrameDriver {
 
   private startXRLoop(): void {
     if (!this.manager || !this.callback) return
+    const generation = ++this.xrGeneration
     this.manager.start(state => {
+      if (!this.running || generation !== this.xrGeneration) return
       this.frameSink?.(state)
-      this.callback?.(state.time)
+      if (this.running && generation === this.xrGeneration) this.callback?.(state.time)
     })
   }
 
@@ -62,19 +69,21 @@ export class Sekai64FrameDriver implements RendererFrameDriver {
     if (typeof requestAnimationFrame === 'undefined') {
       throw new Error('Sekai64 desktop rendering requires requestAnimationFrame support.')
     }
+    const generation = ++this.windowGeneration
     const frame = (time: number): void => {
-      if (!this.running || this.windowHandle === null || !this.callback) return
+      if (!this.running || generation !== this.windowGeneration || this.windowHandle === null || !this.callback) return
       try {
         this.frameSink?.(null)
-        this.callback(time)
+        if (this.running && generation === this.windowGeneration) this.callback?.(time)
       } finally {
-        if (this.running && this.manager?.state !== 'active') this.windowHandle = requestAnimationFrame(frame)
+        if (this.running && generation === this.windowGeneration && this.manager?.state !== 'active') this.windowHandle = requestAnimationFrame(frame)
       }
     }
     this.windowHandle = requestAnimationFrame(frame)
   }
 
   private stopWindowLoop(): void {
+    this.windowGeneration += 1
     if (this.windowHandle !== null && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(this.windowHandle)
     this.windowHandle = null
   }

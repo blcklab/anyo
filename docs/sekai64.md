@@ -6,7 +6,7 @@ Use this adapter to render an Anyo world in a browser. Install the packages:
 npm install @blcklab/anyo@next @blcklab/sekai64@next
 ```
 
-Anyo 0.11.0-rc.39 requires Sekai64 0.8.0-rc.58 or a compatible newer 0.8 release for high-precision procedural skies.
+Anyo 0.11.0-rc.40 requires Sekai64 0.8.0-rc.58 or a compatible newer 0.8 release for high-precision procedural skies.
 
 Add `<canvas id="world"></canvas>` to your page. Serve your world JSON at `/world.json` and run this from your app's JavaScript entry point:
 

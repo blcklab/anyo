@@ -1,3 +1,9 @@
+## 0.11.0-rc.40
+
+- Coalesce hover picking to a single animation-frame update while retaining immediate clicks.
+- Prevent duplicate frame loops and stale XR callbacks during driver restart.
+- Develop against Sekai64 0.8.0-rc.59; retain the existing optional renderer peer range.
+
 ## 0.11.0-rc.38
 
 - Opt-in deferred GLB decorations with critical-asset readiness, bounded concurrency and replacement-safe disposal.
